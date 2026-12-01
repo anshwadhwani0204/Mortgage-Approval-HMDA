@@ -60,7 +60,7 @@ Streamlit app to score one applicant or a whole CSV.
 
 ## How to run
 
-Needs Python 3.14 and [uv](https://docs.astral.sh/uv/).
+Needs Python 3.12+ and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 uv sync                               # install dependencies

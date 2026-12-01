@@ -3,7 +3,7 @@ name = "loan-approval"
 version = "0.1.0"
 description = "Mortgage approval model on 6.1M HMDA 2025 applications, with SHAP reason codes, a fairness audit and a Streamlit app"
 readme = "README.md"
-requires-python = ">=3.14"
+requires-python = ">=3.12"
 dependencies = [
     "lightgbm>=4.7.0",
     "matplotlib>=3.11.2",
