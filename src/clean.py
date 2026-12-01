@@ -10,7 +10,7 @@ import argparse
 import numpy as np
 import pandas as pd
 
-from src.config import CLEAN_CSV, PROTECTED, RAW_CSV
+from src.config import CLEAN_CSV, PROTECTED, RAW_CSV, SEED
 
 COLS = ["action_taken", "loan_amount", "loan_type", "loan_purpose", "lien_status", "loan_term",
         "income", "debt_to_income_ratio", "combined_loan_to_value_ratio", "property_value",
@@ -43,16 +43,19 @@ def clean(raw: pd.DataFrame) -> pd.DataFrame:
     df = df.dropna(subset=["state_code", "loan_term", "property_value"])
     log("drop rows missing state, term or property value", df)
 
-    # 4. numbers; missing income/CLTV -> median, DTI -> mean (only income_missing is kept as a flag:
-    #    missing DTI/CLTV mostly means the lender denied early, so those flags leak the answer)
+    # 4. numbers. Missing DTI/CLTV mostly means the lender denied early, so "missing" must not be
+    #    visible to the model: fill each gap with a random value drawn from the reported ones.
+    #    (A single fill value such as the mean, e.g. DTI 39.99, is itself a marker the model can find.)
+    #    Only income_missing is kept as a flag: it marks streamline refinances, known when applying.
     df["debt_to_income_ratio"] = (df["debt_to_income_ratio"].map(DTI_BINS)
                                   .fillna(pd.to_numeric(df["debt_to_income_ratio"], errors="coerce")))
     for c in ["income", "combined_loan_to_value_ratio", "property_value", "loan_term", "loan_amount"]:
         df[c] = pd.to_numeric(df[c], errors="coerce")
     df["income_missing"] = df["income"].isna().astype(int)
-    df[["income", "combined_loan_to_value_ratio"]] = df[["income", "combined_loan_to_value_ratio"]].fillna(
-        df[["income", "combined_loan_to_value_ratio"]].median())
-    df["debt_to_income_ratio"] = df["debt_to_income_ratio"].fillna(df["debt_to_income_ratio"].mean())
+    rng = np.random.default_rng(SEED)
+    for c in ["income", "combined_loan_to_value_ratio", "debt_to_income_ratio"]:
+        gap = df[c].isna().to_numpy()
+        df.loc[gap, c] = rng.choice(df.loc[~gap, c].to_numpy(), size=int(gap.sum()))
 
     # 5. target and co-applicant flag (9999 = no co-applicant)
     df["approved"] = df["action_taken"].isin(["1", "2"]).astype(int)

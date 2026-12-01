@@ -19,7 +19,8 @@ NUMERIC = ["loan_amount", "income", "property_value", "combined_loan_to_value_ra
            "debt_to_income_ratio", "loan_term"]
 INPUT_COLUMNS = NUMERIC + CAT_COLS + ["has_coapplicant"]
 
-# fill values used in cleaning (median income and CLTV, mean DTI)
+# a blank field in a new application gets a typical value (median income and CLTV, mean DTI);
+# training filled gaps with random reported values, so no fill value is special to the model
 FILL = {"income": 106.0, "combined_loan_to_value_ratio": 80.0, "debt_to_income_ratio": 40.07}
 DTI_BINS = {"<20%": 15, "20%-<30%": 25, "30%-<36%": 33, "50%-60%": 55, ">60%": 65}
 

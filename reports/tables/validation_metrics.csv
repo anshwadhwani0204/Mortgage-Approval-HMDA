@@ -1,0 +1,3 @@
+model,ROC-AUC,PR-AUC (denied)
+Logistic regression,0.8021,0.5142
+LightGBM,0.8711,0.7259
