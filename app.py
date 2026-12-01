@@ -4,12 +4,10 @@ Run:  uv run streamlit run app.py   (from the project root)
 """
 from pathlib import Path
 
-import math
-
 import numpy as np
 import pandas as pd
 import streamlit as st
-from sklearn.metrics import (f1_score, precision_score, recall_score, roc_auc_score)
+from sklearn.metrics import precision_score, recall_score, roc_auc_score
 
 from src import predict as P
 
@@ -20,80 +18,101 @@ CHUNK = 50_000
 st.set_page_config(page_title="Mortgage approval check", page_icon=":material/account_balance:",
                    layout="wide")
 
-# ---------- look: the client's palette (theme in .streamlit/config.toml + these rules) ----------
+# ---------- look ----------
+# White page, big two-tone type, one solid deep-teal result card as the hero (the product is the visual).
+# Client palette: #003135 #024950 #0FA4AF #AFDDE5; rust #964734 only on denials.
 st.markdown("""
 <style>
-:root { --deep:#003135; --teal:#024950; --cyan:#0FA4AF; --ice:#AFDDE5; --rust:#964734;
-        --ink:#003135; --muted:#4b6b70; --line:#cfe4e8; --surface:#ffffff; --tint:#e3f1f4; }
-.block-container { padding-top: 1.6rem; max-width: 1200px; }
-h2 { font-weight: 600 !important; letter-spacing: -0.02em; font-size: 1.45rem !important; color: var(--deep); }
+:root { --ink:#003135; --ink-2:#3c5a5e; --muted:#62797c; --line:#e1eaeb; --soft:#f3f7f8;
+        --teal:#024950; --cyan:#0FA4AF; --ice:#AFDDE5; --rust:#964734; --mono:'JetBrains Mono', monospace; }
+.block-container { padding: 24px 40px 80px; max-width: 1320px; }
+h1, h2, h3 { color: var(--ink); letter-spacing: -0.01em; }
+h2 { font-size: 28px !important; font-weight: 600 !important; }
+.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
-/* header band */
-.band { background: radial-gradient(120% 140% at 100% 0%, #0FA4AF33 0%, transparent 55%),
-                    linear-gradient(135deg, var(--deep) 0%, var(--teal) 100%);
-        border-radius: 1.1rem; padding: 2.4rem 2.6rem 2.2rem; color: #fff; position: relative; overflow: hidden; }
-.band::after { content:""; position:absolute; right:-80px; bottom:-120px; width:340px; height:340px;
-        border-radius:50%; border: 40px solid #AFDDE51a; }
-.band .eyebrow { display:inline-flex; gap:.5rem; align-items:center; font-family:'Geist Mono', monospace;
-        font-size:.78rem; letter-spacing:.08em; text-transform:uppercase; color: var(--ice);
-        background:#AFDDE51a; border:1px solid #AFDDE533; padding:.3rem .7rem; border-radius:99px; }
-.band .eyebrow i { width:7px; height:7px; border-radius:50%; background: var(--cyan); display:inline-block; }
-.band h1 { color:#fff !important; font-weight:600 !important; letter-spacing:-0.035em; line-height:1.04 !important;
-        font-size: clamp(2.1rem, 4.4vw, 3.5rem) !important; margin: 1rem 0 .7rem !important; padding:0 !important; max-width: 16ch; }
-.band .lead { color: #d6eef2; font-size: 1.08rem; line-height: 1.55; max-width: 44rem; margin:0; }
-.stats { display:grid; grid-template-columns: repeat(4, 1fr); gap: .8rem; margin-top: 1.8rem; position:relative; z-index:1; }
-.stat { background:#ffffff12; border:1px solid #AFDDE533; border-radius:.8rem; padding: 1rem 1.1rem; }
-.stat b { display:block; font-size: 1.75rem; font-weight: 600; letter-spacing:-0.02em; color:#fff; }
-.stat span { color: var(--ice); font-size: .86rem; }
-@media (max-width: 640px) { .band { padding: 1.6rem 1.3rem; } .stats { grid-template-columns: 1fr 1fr; gap:.5rem; }
-  .stat { padding:.75rem .8rem; } .stat b { font-size: 1.35rem; } }
+/* top bar */
+.bar { display: flex; justify-content: space-between; align-items: center; padding: 4px 0 16px;
+       border-bottom: 1px solid var(--line); }
+.bar .mark { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; color: var(--ink); }
+.bar .mark i { width: 22px; height: 22px; border-radius: 6px; background: var(--ink); position: relative; }
+.bar .mark i::after { content: ""; position: absolute; left: 13px; top: 5px; width: 2px; height: 12px; background: var(--cyan); }
+.bar .meta { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.bar .mark i { flex-shrink: 0; }
+@media (max-width: 640px) { .bar .meta { display: none; } }
 
-/* tabs */
-div[data-testid="stTabs"] [role="tablist"] { gap: .4rem; border-bottom: 1px solid var(--line); }
-div[data-testid="stTabs"] [role="tab"] { padding: .6rem 1.1rem !important; border-radius: .6rem .6rem 0 0; }
-div[data-testid="stTabs"] [role="tab"] p { font-size: 1rem; font-weight: 600; color: var(--muted); }
-div[data-testid="stTabs"] [role="tab"][aria-selected="true"] { background: var(--surface); }
-div[data-testid="stTabs"] [role="tab"][aria-selected="true"] p { color: var(--teal); }
-div[data-baseweb="tab-highlight"] { background-color: var(--cyan) !important; height: 3px !important; }
+/* hero: two-tone statement + figures */
+.hero { padding: 56px 0 40px; display: grid; grid-template-columns: 1.35fr 1fr; gap: 56px; align-items: end; }
+.hero h1 { font-size: clamp(36px, 5.4vw, 68px) !important; line-height: 1.04 !important; font-weight: 600 !important;
+           letter-spacing: -0.035em !important; max-width: 17ch; margin: 0 !important; padding: 0 !important; }
+.hero h1 .dim { color: #8aa3a6; }
+.figs { display: grid; grid-template-columns: 1fr 1fr; gap: 28px 32px; }
+.figs div { border-top: 2px solid var(--ink); padding-top: 12px; }
+.figs b { display: block; font-family: var(--mono); font-size: 32px; line-height: 40px; font-weight: 500; color: var(--ink); }
+.figs span { font-size: 14px; color: var(--ink-2); }
+.figs .cut { border-top-color: var(--cyan); }
+@media (max-width: 900px) { .hero { grid-template-columns: 1fr; gap: 40px; } }
+@media (max-width: 760px) { .hero { padding: 40px 0 24px; } .figs { gap: 24px; }
+  .figs b { font-size: 26px; } .block-container { padding: 16px 16px 64px; } }
 
-/* form cards */
-.card-tag { display:flex; align-items:center; gap:.55rem; font-weight:600; font-size:.95rem; color: var(--deep); margin:0 0 .3rem; }
-.card-tag i { width:28px; height:28px; border-radius:8px; background: var(--tint); color: var(--teal);
-        display:inline-flex; align-items:center; justify-content:center; font-style:normal; font-size:.8rem; font-family:'Geist Mono', monospace; }
-div[data-testid="stVerticalBlock"]:has(.card-tag):not(:has(div[data-testid="stVerticalBlock"] .card-tag)) {
-  background: var(--surface); box-shadow: 0 1px 2px #00313510, 0 6px 20px -12px #0031352e; }
+/* tabs as a segmented control */
+div[data-testid="stTabs"] [role="tablist"] { gap: 4px; background: var(--soft); padding: 4px; border-radius: 12px;
+       width: fit-content; max-width: 100%; border: 0; }
+div[data-testid="stTabs"] [role="tab"] { padding: 8px 16px !important; border-radius: 8px; }
+div[data-testid="stTabs"] [role="tab"] p { font-size: 14px; font-weight: 500; color: var(--ink-2); }
+div[data-testid="stTabs"] [role="tab"][aria-selected="true"] { background: #fff; box-shadow: 0 1px 3px rgba(0,49,53,.12); }
+div[data-testid="stTabs"] [role="tab"][aria-selected="true"] p { color: var(--ink); }
+div[data-baseweb="tab-highlight"], div[data-baseweb="tab-border"] { display: none; }
 
-/* decision card */
-@media (min-width: 900px) {
-  div[data-testid="stColumn"]:has(.verdict) { position: sticky; top: 3.5rem; align-self: flex-start; } }
-.verdict { background: var(--surface); border-radius: 1rem; overflow: hidden;
-        box-shadow: 0 1px 2px #00313512, 0 14px 34px -18px #00313555; border:1px solid var(--line); }
-.verdict .head { padding: 1.2rem 1.4rem; color:#fff; display:flex; justify-content:space-between; align-items:flex-end; }
-.verdict.approve .head { background: linear-gradient(120deg, var(--teal), var(--cyan)); }
-.verdict.deny .head { background: linear-gradient(120deg, #6e3326, var(--rust)); }
-.verdict .head small { font-family:'Geist Mono', monospace; font-size:.75rem; letter-spacing:.08em; text-transform:uppercase; opacity:.85; }
-.verdict .head b { display:block; font-size: 2.4rem; font-weight: 600; letter-spacing:-0.03em; line-height:1.05; }
-.verdict .body { padding: 1rem 1.4rem 1.3rem; display:grid; grid-template-columns: 200px 1fr; gap: 1.2rem; align-items:center; }
-.verdict .body p { margin:0; color: var(--muted); font-size:.93rem; line-height:1.5; }
-.verdict .body p b { color: var(--deep); }
-@media (max-width: 1100px) { .verdict .body { grid-template-columns: 1fr; justify-items:center; text-align:center; } }
+/* form */
+.st-key-form { border: 1px solid var(--line) !important; border-radius: 20px; padding: 28px !important; }
+.step { display: flex; align-items: baseline; gap: 12px; margin: 28px 0 4px; }
+.step.first { margin-top: 0; }
+.step b { font-size: 17px; font-weight: 600; color: var(--ink); }
+.step span { font-size: 13px; color: var(--muted); }
+.note { color: var(--muted); font-size: 13px; line-height: 20px; }
+div[data-testid="stExpander"] details { border-radius: 20px; border-color: var(--line); margin-top: 16px; }
+div[data-testid="stMetricValue"] { font-family: var(--mono); font-weight: 500; }
 
-/* reasons */
-.list-tag { font-weight:600; font-size:.95rem; color: var(--deep); margin: 1.1rem 0 .2rem; display:flex; align-items:center; gap:.5rem; }
-.list-tag i { width:10px; height:10px; border-radius:3px; display:inline-block; }
-.push { display:grid; grid-template-columns: 11rem 1fr 3.2rem; gap:.75rem; align-items:center;
-        padding:.5rem 0; border-top: 1px solid var(--line); font-size:.92rem; }
-.push .name em { display:block; font-style:normal; color: var(--muted); font-size:.82rem; }
-.push .track { width: 100%; height: 9px; background: var(--tint); border-radius: 99px; }
-.push .bar { height: 9px; border-radius: 99px; }
-.push .v { font-family:'Geist Mono', monospace; font-size:.8rem; color: var(--muted); text-align:right; }
-.note { color: var(--muted); font-size: .86rem; }
+/* result card: the hero of the tool */
+@media (min-width: 900px) { div[data-testid="stColumn"]:has(.result) { position: sticky; top: 56px; align-self: flex-start; } }
+.result { background: var(--ink); color: #fff; border-radius: 20px; padding: 28px; }
+.result .head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.verdict { font-size: 15px; font-weight: 600; padding: 6px 14px; border-radius: 999px; background: var(--cyan); color: var(--ink); }
+.deny .verdict { background: var(--rust); color: #fff; }
+.band { font-size: 14px; color: var(--ice); }
+.result .num { font-family: var(--mono); font-size: 72px; line-height: 1; font-weight: 500; letter-spacing: -0.04em; margin: 28px 0 8px; }
+.result .sub { font-size: 15px; color: #cfe6ea; }
+.ruler { position: relative; height: 28px; margin: 28px 0 6px; }
+.ruler .bed { position: absolute; left: 0; right: 0; top: 10px; height: 8px; border-radius: 4px; background: rgba(175,221,229,.18); }
+.ruler .fill { position: absolute; left: 0; top: 10px; height: 8px; border-radius: 4px; background: var(--cyan); }
+.deny .ruler .fill { background: #c26a54; }
+.ruler .cut { position: absolute; top: 0; width: 2px; height: 28px; background: #fff; }
+.scale { position: relative; height: 16px; font-family: var(--mono); font-size: 12px; color: var(--ice); }
+.scale span { position: absolute; } .scale .r { right: 0; } .scale .c { transform: translateX(-50%); color: #fff; }
+.flip { margin-top: 24px; padding-top: 20px; border-top: 1px solid rgba(175,221,229,.2); }
+.flip h4 { font-size: 13px !important; font-weight: 500 !important; color: var(--ice) !important; margin: 0 0 10px !important; padding: 0 !important; }
+.flip li { font-size: 15px; line-height: 22px; margin: 0 0 6px; color: #fff; }
+.flip ul { margin: 0; padding-left: 18px; } .flip p { font-size: 14px; color: #cfe6ea; margin: 0; }
+.caveat { font-size: 12px !important; line-height: 18px; color: var(--ice); margin: 20px 0 0 !important; opacity: .85; }
 
-/* one visible focus ring for every control */
+/* drivers */
+.why { border: 1px solid var(--line); border-radius: 20px; padding: 24px 28px 16px; margin-top: 16px; }
+.why h3 { font-size: 17px !important; font-weight: 600 !important; margin: 0 !important; padding: 0 !important; }
+.why .axis, .why .row { display: grid; grid-template-columns: 150px 1fr 1fr 52px; align-items: center; }
+.why .axis { font-size: 12px; color: var(--muted); padding: 14px 0 6px; }
+.why .axis .l { text-align: right; padding-right: 8px; } .why .axis .rt { padding-left: 8px; }
+.why .row { min-height: 44px; border-top: 1px solid var(--line); font-size: 14px; }
+.why .name { padding-right: 10px; line-height: 19px; color: var(--ink); }
+.why .name em { display: block; font-style: normal; color: var(--muted); font-size: 12px; }
+.why .half { height: 14px; display: flex; } .why .half.l { justify-content: flex-end; border-right: 1px solid var(--ink); }
+.why .bar { height: 14px; } .why .half.l .bar { border-radius: 4px 0 0 4px; } .why .half:not(.l) .bar { border-radius: 0 4px 4px 0; }
+.why .v { font-family: var(--mono); font-size: 13px; color: var(--ink-2); text-align: right; }
+@media (max-width: 640px) { .why .axis, .why .row { grid-template-columns: 108px 1fr 1fr 46px; }
+  .result .num { font-size: 56px; } .why { padding: 20px 16px 12px; } .result { padding: 22px; } }
+
 a:focus-visible, button:focus-visible, input:focus-visible, [role="tab"]:focus-visible,
 [role="combobox"]:focus-visible, [tabindex]:focus-visible, textarea:focus-visible {
   outline: 2px solid var(--cyan) !important; outline-offset: 2px !important; }
-.react-aria-TextField div:focus-within, .react-aria-ComboBox > div:focus-within { box-shadow: 0 0 0 2px var(--cyan) !important; }
 </style>
 """, unsafe_allow_html=True)
 
@@ -106,111 +125,148 @@ BUILD = {"1": "Site-built", "2": "Manufactured"}
 DTI_CHOICES = ["<20%", "20%-<30%", "30%-<36%"] + [str(i) for i in range(36, 50)] + ["50%-60%", ">60%"]
 
 
-def _arc_point(f: float, r: float) -> tuple[float, float]:
-    a = math.pi * (1 - f)
-    return 100 + r * math.cos(a), 100 - r * math.sin(a)
+def dti_text(d: str) -> str:
+    return d if "%" in d else f"{d}%"
 
 
-def verdict_html(p_deny: float) -> str:
-    """Decision card: coloured head, half-circle gauge of the denial probability with the cutoff marked."""
-    denied = p_deny >= P.threshold()
-    colour = "#964734" if denied else "#0FA4AF"
-    x0, y0 = _arc_point(P.threshold(), 66)
-    x1, y1 = _arc_point(P.threshold(), 94)
-    gauge = f"""<svg viewBox="0 0 200 118" width="200" role="img" aria-label="Denial probability {p_deny:.0%}">
-  <path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="#e3f1f4" stroke-width="16" stroke-linecap="round"/>
-  <path d="M20 100 A80 80 0 0 1 180 100" fill="none" stroke="{colour}" stroke-width="16" stroke-linecap="round"
-        pathLength="100" stroke-dasharray="{max(p_deny*100, 0.5):.1f} 100"/>
-  <line x1="{x0:.1f}" y1="{y0:.1f}" x2="{x1:.1f}" y2="{y1:.1f}" stroke="#003135" stroke-width="2.5"/>
-  <text x="100" y="88" text-anchor="middle" font-size="30" font-weight="600" fill="#003135">{p_deny:.0%}</text>
-  <text x="100" y="108" text-anchor="middle" font-size="10" fill="#4b6b70">denial probability</text>
-</svg>"""
+def band(p: float) -> str:
+    """Confidence in words, so the number is not the only cue (PAIR: calibrate trust)."""
+    gap = abs(p - P.threshold())
+    return "Clear call" if gap >= 0.25 else "Leaning" if gap >= 0.10 else "Close to the cutoff"
+
+
+def flips(row: pd.DataFrame, denied: bool, auto_ltv: bool) -> list[str]:
+    """Smallest single change to debt-to-income, loan amount or co-applicant that flips the decision
+    (a counterfactual, after Wachter et al. 2017). One batch of model calls, no SHAP."""
+    r = row.iloc[0]
+    cands, labels = [], []
+    def add(change: dict, label: str):
+        c = r.copy()
+        for k, v in change.items():
+            c[k] = v
+        if auto_ltv and "loan_amount" in change:
+            c["combined_loan_to_value_ratio"] = round(c["loan_amount"] / c["property_value"] * 100, 1)
+        cands.append(c); labels.append(label)
+    i = DTI_CHOICES.index(r["debt_to_income_ratio"])
+    dti_path = DTI_CHOICES[:i][::-1] if denied else DTI_CHOICES[i + 1:]
+    for d in dti_path:
+        add({"debt_to_income_ratio": d}, f"debt-to-income at {dti_text(d)}")
+    steps = [-s for s in range(5, 55, 5)] if denied else list(range(5, 105, 5))
+    for s in steps:
+        amt = round(r["loan_amount"] * (1 + s / 100) / 1000) * 1000
+        add({"loan_amount": amt}, f"a loan of ${amt:,.0f} ({s:+d}%)")
+    if denied and not r["has_coapplicant"]:
+        add({"has_coapplicant": 1}, "a co-applicant on the loan")
+    res = P.score(pd.DataFrame(cands).reset_index(drop=True), reasons=False)
+    flipped = (res["decision"] == "Approved") if denied else (res["decision"] == "Denied")
+    out, seen = [], set()
+    for lab, ok in zip(labels, flipped):
+        kind = lab.split(" ")[0] + lab.split(" ")[1]
+        if ok and kind not in seen:    # first (smallest) flip of each kind
+            seen.add(kind); out.append(lab)
+    return out
+
+
+def result_html(p_deny: float, changes: list[str]) -> str:
+    cut = P.threshold()
+    denied = p_deny >= cut
+    gap = abs(p_deny - cut) * 100
+    if changes:
+        items = "".join(f"<li>{c}</li>" for c in changes)
+        flip = (f"<h4>{'Would be approved with' if denied else 'Would be denied with'}</h4><ul>{items}</ul>")
+    else:
+        flip = ("<h4>What would change it</h4><p>No single change to debt-to-income, loan amount"
+                f"{' or a co-applicant' if denied else ''} flips this decision.</p>")
     return f"""
-<div class="verdict {'deny' if denied else 'approve'}">
-  <div class="head"><div><small>Model decision</small><b>{'Denied' if denied else 'Approved'}</b></div></div>
-  <div class="body">{gauge}
-    <p><b>{p_deny:.1%}</b> chance of denial.<br>Applications at <b>{P.threshold():.1%}</b> or above are
-       denied: the dark tick on the dial.</p></div>
+<div class="result {'deny' if denied else 'approve'}">
+  <div class="head"><span class="verdict">{'Denied' if denied else 'Approved'}</span><span class="band">{band(p_deny)}</span></div>
+  <div class="num">{p_deny:.1%}</div>
+  <div class="sub">chance of denial, {gap:.1f} points {'above' if denied else 'below'} the {cut:.1%} cutoff</div>
+  <div class="ruler" role="img" aria-label="Denial probability {p_deny:.0%} against a cutoff of {cut:.0%}">
+    <div class="bed"></div><div class="fill" style="width:{max(p_deny*100, 1):.1f}%"></div>
+    <div class="cut" style="left:{cut*100:.1f}%"></div></div>
+  <div class="scale"><span>0%</span><span class="c" style="left:{cut*100:.1f}%">cutoff</span><span class="r">100%</span></div>
+  <div class="flip">{flip}</div>
+  <p class="caveat">The model copies past lender decisions and has no credit score. Treat it as a second opinion.</p>
 </div>"""
 
 
-def push_html(contrib: pd.Series, shown: dict, n: int = 4) -> tuple[str, str]:
-    """Two bar lists: what pushed toward denial, what pushed toward approval, each with its value."""
+def why_html(contrib: pd.Series, shown: dict, n: int = 4) -> str:
+    """Top inputs that moved this decision: denial left of the line, approval right of it."""
     scale = max(contrib.abs().max(), 1e-9)
-    def rows(items, colour):
-        if items.empty:
-            return '<div class="note">Nothing pushed this way.</div>'
-        return "".join(
-            f'<div class="push"><span class="name">{P.LABELS.get(k, k)}'
-            f'<em>{shown.get(k, "")}</em></span>'
-            f'<div class="track"><div class="bar" style="width:{abs(v)/scale*100:.0f}%;background:{colour}"></div></div>'
-            f'<span class="v">{v:+.2f}</span></div>' for k, v in items.items())
-    deny = contrib[contrib < 0].sort_values().head(n)
-    appr = contrib[contrib > 0].sort_values(ascending=False).head(n)
-    return rows(deny, "#964734"), rows(appr, "#0FA4AF")
+    picked = pd.concat([contrib[contrib < 0].sort_values().head(n),
+                        contrib[contrib > 0].sort_values(ascending=False).head(n)]).sort_values()
+    def bar(v):
+        b = f'<div class="bar" style="width:{abs(v) / scale * 100:.0f}%;background:{"#964734" if v < 0 else "#0FA4AF"}"></div>'
+        return f'<div class="half l">{b if v < 0 else ""}</div><div class="half">{b if v > 0 else ""}</div>'
+    rows = "".join(f'<div class="row"><span class="name">{P.LABELS.get(k, k)}<em>{shown.get(k, "")}</em></span>'
+                   f'{bar(v)}<span class="v">{v:+.2f}</span></div>' for k, v in picked.items())
+    return (f'<div class="why"><h3>Why</h3><div class="axis"><span></span><span class="l">← denial</span>'
+            f'<span class="rt">approval →</span><span></span></div>{rows}</div>')
 
 
-# ---------- first screen: header band ----------
-stats = [("0.876", "ROC-AUC on the test set"), ("72%", "of its denials match the lender"),
-         ("60%", "of real denials caught"), (f"{P.threshold():.1%}", "denial probability cutoff")]
+# ---------- top bar + hero ----------
+m = pd.read_csv(ROOT / "reports/tables/test_metrics.csv", index_col=0).loc["LightGBM"]
+stats = [(f"{m['ROC-AUC']:.3f}", "ROC-AUC on 924,279 unseen applications", ""),
+         (f"{m['precision (denied)']:.0%}", "of model denials the lender also denied", ""),
+         (f"{m['recall (denied)']:.0%}", "of real denials the model caught", ""),
+         (f"{P.threshold():.1%}", "denial cutoff", "cut")]
 st.markdown(f"""
-<div class="band">
-  <span class="eyebrow"><i></i>HMDA 2025 · LightGBM · 6,161,860 applications</span>
-  <h1>Mortgage approval check for loan teams</h1>
-  <p class="lead">Score one applicant or a whole CSV and see the reasons behind each decision. The model
-  learned from 6,161,860 US mortgage decisions and ranked approved above denied correctly 87.6% of the
-  time on 924,279 applications it never saw.</p>
-  <div class="stats">{"".join(f'<div class="stat"><b>{n}</b><span>{t}</span></div>' for n, t in stats)}</div>
+<div class="bar"><div class="mark"><i></i>Mortgage approval check</div>
+  <div class="meta">HMDA 2025 · LightGBM · 6,161,860 applications</div></div>
+<div class="hero">
+  <h1>Score a mortgage application. <span class="dim">See why the model decided, and what would change it.</span></h1>
+  <div class="figs">{"".join(f'<div class="{c}"><b>{n}</b><span>{t}</span></div>' for n, t, c in stats)}</div>
 </div>""", unsafe_allow_html=True)
 
-st.write("")
 tab_one, tab_csv, tab_about = st.tabs(["One applicant", "CSV upload", "How the model decides"])
 
 # ---------- one applicant ----------
 with tab_one:
-    left, right = st.columns([1.2, 1], gap="large")
-    with left:
-        st.header("Applicant details", anchor=False)
+    st.write("")
+    left, right = st.columns([1.15, 1], gap="large")
+    with left, st.container(key="form"):
+        st.markdown('<div class="step first"><b>Loan</b><span>what they are borrowing</span></div>', unsafe_allow_html=True)
+        loan_amount = st.number_input("Loan amount ($)", 5_000, 5_000_000, 285_000, step=5_000)
+        a, b = st.columns(2)
+        purpose = a.selectbox("Loan purpose", list(PURPOSE), format_func=PURPOSE.get)
+        loan_type = b.selectbox("Loan type", list(LOAN_TYPE), format_func=LOAN_TYPE.get)
+        lien = a.selectbox("Lien position", list(LIEN), format_func=LIEN.get)
+        term_years = b.selectbox("Loan term", [10, 15, 20, 25, 30, 40], index=4,
+                                 format_func=lambda y: f"{y} years")
 
-        with st.container(border=True):
-            st.markdown('<div class="card-tag"><i>01</i>Loan</div>', unsafe_allow_html=True)
-            loan_amount = st.number_input("Loan amount ($)", 5_000, 5_000_000, 285_000, step=5_000)
-            a, b = st.columns(2)
-            purpose = a.selectbox("Loan purpose", list(PURPOSE), format_func=PURPOSE.get)
-            loan_type = b.selectbox("Loan type", list(LOAN_TYPE), format_func=LOAN_TYPE.get)
-            lien = a.selectbox("Lien position", list(LIEN), format_func=LIEN.get)
-            term_years = b.selectbox("Loan term", [10, 15, 20, 25, 30, 40], index=4,
-                                     format_func=lambda y: f"{y} years")
+        st.markdown('<div class="step"><b>Applicant</b><span>who is borrowing</span></div>', unsafe_allow_html=True)
+        a, b = st.columns(2)
+        income_k = a.number_input("Yearly income ($)", 1_000, 10_000_000, 110_000, step=5_000,
+                                  disabled=st.session_state.get("no_income", False)) / 1000
+        dti = b.selectbox("Debt-to-income", DTI_CHOICES, index=DTI_CHOICES.index("38"),
+                          help="Monthly debt payments as a share of monthly income, as HMDA reports it.")
+        age = a.selectbox("Applicant age", AGE, index=2)
+        with b:
+            st.write("")
+            coapp = st.toggle("Co-applicant on the loan", value=False)
+            no_income = st.toggle("Income not reported", key="no_income",
+                                  help="Streamline refinances often skip income checks.")
+        if dti in ("50%-60%", ">60%"):
+            st.markdown('<div class="note">Above 49% the denial risk jumps sharply. This is not a bug: '
+                        "in the real data denials rise from 11.5% at 49% to 31.5% at 50-60%, because 50% "
+                        "is a common lender limit, and HMDA reports anything above 49% only as a range."
+                        "</div>", unsafe_allow_html=True)
 
-        with st.container(border=True):
-            st.markdown('<div class="card-tag"><i>02</i>Applicant</div>', unsafe_allow_html=True)
-            a, b = st.columns(2)
-            income_k = a.number_input("Yearly income ($)", 1_000, 10_000_000, 110_000, step=5_000,
-                                      disabled=st.session_state.get("no_income", False)) / 1000
-            dti = b.selectbox("Debt-to-income", DTI_CHOICES, index=DTI_CHOICES.index("38"),
-                              help="Monthly debt payments as a share of monthly income, as HMDA reports it.")
-            age = a.selectbox("Applicant age", AGE, index=2)
-            with b:
-                st.write("")
-                coapp = st.toggle("Co-applicant on the loan", value=False)
-                no_income = st.toggle("Income not reported", key="no_income",
-                                      help="Streamline refinances often skip income checks.")
-
-        with st.container(border=True):
-            st.markdown('<div class="card-tag"><i>03</i>Property</div>', unsafe_allow_html=True)
-            a, b = st.columns(2)
-            property_value = a.number_input("Property value ($)", 10_000, 20_000_000, 360_000, step=5_000)
-            state = b.selectbox("State", P.categories()["state_code"], index=P.categories()["state_code"].index("TX"))
-            occupancy = a.selectbox("Occupancy", list(OCC), format_func=OCC.get)
-            construction = b.selectbox("Construction", list(BUILD), format_func=BUILD.get)
-            auto_ltv = st.toggle("Calculate loan-to-value from the loan and property", value=True)
-            if auto_ltv:
-                ltv = round(loan_amount / property_value * 100, 1)
-                st.markdown(f'<div class="note">Combined loan-to-value: <b>{ltv:.1f}%</b></div>',
-                            unsafe_allow_html=True)
-            else:
-                ltv = st.number_input("Combined loan-to-value (%)", 1.0, 250.0, 80.0, step=0.5,
-                                      help="All loans on the property divided by its value.")
+        st.markdown('<div class="step"><b>Property</b><span>what secures the loan</span></div>', unsafe_allow_html=True)
+        a, b = st.columns(2)
+        property_value = a.number_input("Property value ($)", 10_000, 20_000_000, 360_000, step=5_000)
+        state = b.selectbox("State", P.categories()["state_code"], index=P.categories()["state_code"].index("TX"))
+        occupancy = a.selectbox("Occupancy", list(OCC), format_func=OCC.get)
+        construction = b.selectbox("Construction", list(BUILD), format_func=BUILD.get)
+        auto_ltv = st.toggle("Calculate loan-to-value from the loan and property", value=True)
+        if auto_ltv:
+            ltv = round(loan_amount / property_value * 100, 1)
+            st.markdown(f'<div class="note">Combined loan-to-value: <b>{ltv:.1f}%</b></div>',
+                        unsafe_allow_html=True)
+        else:
+            ltv = st.number_input("Combined loan-to-value (%)", 1.0, 250.0, 80.0, step=0.5,
+                                  help="All loans on the property divided by its value.")
 
     row = pd.DataFrame([dict(
         loan_amount=loan_amount, income=np.nan if no_income else income_k, property_value=property_value,
@@ -225,7 +281,7 @@ with tab_one:
     shown = {   # the value each reason refers to, as the applicant entered it
         "loan_amount": f"${loan_amount:,.0f}", "income": "not reported" if no_income else f"${income_k*1000:,.0f}",
         "property_value": f"${property_value:,.0f}", "combined_loan_to_value_ratio": f"{ltv:.1f}%",
-        "debt_to_income_ratio": dti if "%" in dti else f"{dti}%", "loan_term": f"{term_years} years",
+        "debt_to_income_ratio": dti_text(dti), "loan_term": f"{term_years} years",
         "loan_type": LOAN_TYPE[loan_type], "loan_purpose": PURPOSE[purpose], "lien_status": LIEN[lien],
         "occupancy_type": OCC[occupancy], "construction_method": BUILD[construction],
         "applicant_age": age, "state_code": state, "has_coapplicant": "yes" if coapp else "no",
@@ -235,27 +291,32 @@ with tab_one:
     }
 
     with right:
-        st.header("Decision and reasons", anchor=False)
-        st.markdown(verdict_html(p_deny), unsafe_allow_html=True)
-        st.write("")
-        deny_html, appr_html = push_html(contrib, shown)
-        st.markdown('<div class="list-tag"><i style="background:#964734"></i>Pushed toward denial</div>' + deny_html, unsafe_allow_html=True)
-        st.markdown('<div class="list-tag"><i style="background:#0FA4AF"></i>Pushed toward approval</div>' + appr_html, unsafe_allow_html=True)
-        st.markdown('<p class="note">Bar length is the model\'s own SHAP value for that input. '
-                    'Race, sex and ethnicity are never inputs.</p>', unsafe_allow_html=True)
+        changes = flips(row, p_deny >= P.threshold(), auto_ltv)
+        st.markdown(result_html(p_deny, changes), unsafe_allow_html=True)
+        st.markdown(why_html(contrib, shown), unsafe_allow_html=True)
+        with st.expander("All inputs and their effect"):
+            full = contrib.reindex(contrib.abs().sort_values(ascending=False).index)
+            st.dataframe(pd.DataFrame({"Input": [P.LABELS.get(k, k) for k in full.index],
+                                       "Value": [shown.get(k, "") for k in full.index],
+                                       "Effect": full.values}),
+                         hide_index=True, width="stretch",
+                         column_config={"Effect": st.column_config.NumberColumn(format="%+.2f")})
+            st.caption("Effect is the SHAP value: negative pushes toward denial, positive toward approval. "
+                       "Race, sex and ethnicity are never inputs.")
 
 # ---------- CSV upload ----------
 with tab_csv:
+    st.write("")
     st.header("Score a CSV of applications", anchor=False)
     st.markdown(
         "One row per application, with these columns: " +
         ", ".join(f"`{c}`" for c in P.INPUT_COLUMNS) +
         ". Optional: `income_missing`, an ID column, and `approved` (1 or 0) if you know the real "
         "outcome, which adds an accuracy check. Codes follow HMDA, as in the template.")
-    t1, t2, _ = st.columns([1, 1, 2])
-    t1.download_button("Download the template", (ROOT / "data/sample/template.csv").read_bytes(),
+    t1, t2, _ = st.columns([1, 1.2, 2])
+    t1.download_button("Template CSV", (ROOT / "data/sample/template.csv").read_bytes(),
                        "template.csv", "text/csv", icon=":material/download:", width="stretch")
-    t2.download_button("Download 500 test applications",
+    t2.download_button("500 test applications",
                        (ROOT / "data/sample/sample_applications.csv").read_bytes(),
                        "sample_applications.csv", "text/csv", icon=":material/download:", width="stretch")
 
@@ -319,11 +380,12 @@ with tab_csv:
                 "decision": st.column_config.TextColumn("Decision"),
                 "top_reasons": st.column_config.TextColumn("Top reasons toward denial", width="large"),
             })
-        st.download_button("Download the results", out.to_csv(index=False).encode(),
+        st.download_button("Download results", out.to_csv(index=False).encode(),
                            "scored_applications.csv", "text/csv", type="primary", icon=":material/download:")
 
 # ---------- how it decides ----------
 with tab_about:
+    st.write("")
     st.header("What the model looks at", anchor=False)
     a, b = st.columns(2, gap="large")
     with a:
@@ -338,14 +400,14 @@ rate, fees and denial reasons, which only exist after a decision. Whether DTI or
 left blank, because lenders leave those blank after denying early, so the blank itself gives the
 answer away.
 
-**The decision.** LightGBM with 3,874 trees gives a denial probability. At
+**The decision.** LightGBM with 4,350 trees gives a denial probability. At
 {:.1%} or above the application is denied; the cutoff was picked on 924,279 validation applications
 for the best balance between catching denials and not denying good applicants.
 """.format(P.threshold()))
         st.markdown("**Strongest drivers** (mean absolute SHAP on 5,000 validation applications)")
         imp = pd.read_csv(ROOT / "reports/tables/shap_importance.csv", index_col=0).iloc[:, 0]
         imp.index = [P.LABELS.get(i, i) for i in imp.index]
-        st.bar_chart(imp.head(10).sort_values(), horizontal=True, color="#0FA4AF", height=330)
+        st.bar_chart(imp.head(10).sort_values(), horizontal=True, color="#024950", height=330)
     with b:
         st.markdown("**Fairness on the test set** (approval rate and good applicants wrongly denied)")
         rows = []
@@ -361,8 +423,8 @@ for the best balance between catching denials and not denying good applicants.
             "Disparate impact": st.column_config.NumberColumn(format="%.3f")})
         st.markdown("""
 Every group stays above the 0.8 disparate-impact line. Error rates still differ: good applicants who
-are Black (8.3%), American Indian (8.2%), female (7.2%) or over 74 (10.6%) are wrongly denied more
-often than White (5.1%) or 35-44 (4.3%) applicants.
+are Black (10.0%), American Indian (9.3%), female (8.8%) or over 74 (14.0%) are wrongly denied more
+often than White (6.1%), male (7.0%) or 35-44 (4.9%) applicants.
 
 **Limits.** Public HMDA data has no credit score, and the model copies what lenders decided, not
 whether borrowers repaid. Use it to study decisions, not to make them.
