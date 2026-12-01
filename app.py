@@ -75,12 +75,12 @@ div[data-testid="stMetricValue"] { font-family: var(--mono); font-weight: 500; }
 
 /* result card: the hero of the tool */
 @media (min-width: 900px) { div[data-testid="stColumn"]:has(.result) { position: sticky; top: 56px; align-self: flex-start; } }
-.result { background: var(--ink); color: #fff; border-radius: 20px; padding: 28px; }
+.result { background: var(--ink); color: #fff; border-radius: 20px; padding: 28px; container-type: inline-size; }
 .result .head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
 .verdict { font-size: 15px; font-weight: 600; padding: 6px 14px; border-radius: 999px; background: var(--cyan); color: var(--ink); }
 .deny .verdict { background: var(--rust); color: #fff; }
 .band { font-size: 14px; color: var(--ice); }
-.result .num { font-family: var(--mono); font-size: 72px; line-height: 1; font-weight: 500; letter-spacing: -0.04em; margin: 28px 0 8px; }
+.result .num { font-family: var(--mono); font-size: clamp(40px, 26cqi, 72px); white-space: nowrap; line-height: 1; font-weight: 500; letter-spacing: -0.04em; margin: 28px 0 8px; }
 .result .sub { font-size: 15px; color: #cfe6ea; }
 .ruler { position: relative; height: 28px; margin: 28px 0 6px; }
 .ruler .bed { position: absolute; left: 0; right: 0; top: 10px; height: 8px; border-radius: 4px; background: rgba(175,221,229,.18); }
@@ -108,7 +108,7 @@ div[data-testid="stMetricValue"] { font-family: var(--mono); font-weight: 500; }
 .why .bar { height: 14px; } .why .half.l .bar { border-radius: 4px 0 0 4px; } .why .half:not(.l) .bar { border-radius: 0 4px 4px 0; }
 .why .v { font-family: var(--mono); font-size: 13px; color: var(--ink-2); text-align: right; }
 @media (max-width: 640px) { .why .axis, .why .row { grid-template-columns: 108px 1fr 1fr 46px; }
-  .result .num { font-size: 56px; } .why { padding: 20px 16px 12px; } .result { padding: 22px; } }
+  .why { padding: 20px 16px 12px; } .result { padding: 22px; } }
 
 a:focus-visible, button:focus-visible, input:focus-visible, [role="tab"]:focus-visible,
 [role="combobox"]:focus-visible, [tabindex]:focus-visible, textarea:focus-visible {
