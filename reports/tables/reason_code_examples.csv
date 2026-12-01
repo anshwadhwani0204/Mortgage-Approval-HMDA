@@ -1,0 +1,6 @@
+,loan_amount,loan_type,loan_purpose,lien_status,loan_term,income,debt_to_income_ratio,combined_loan_to_value_ratio,property_value,occupancy_type,construction_method,applicant_age,state_code,income_missing,has_coapplicant,loan_to_income,property_to_income,denial probability,top 3 reasons
+1412078,365000,1,32,1,360,176.0,42.0,102.0,355000,1,1,65-74,MA,0,1,2.0738636363636362,2.0170454545454546,0.994,"combined_loan_to_value_ratio, loan_purpose, loan_amount"
+290540,985000,1,32,1,360,169.0,65.0,62.0,1605000,1,1,55-64,NY,0,0,5.828402366863905,9.497041420118343,0.985,"debt_to_income_ratio, loan_to_income, loan_purpose"
+1619658,145000,1,32,1,360,26.0,65.0,63.636,225000,1,1,45-54,VA,0,0,5.576923076923077,8.653846153846153,0.994,"debt_to_income_ratio, loan_to_income, loan_purpose"
+1482870,205000,1,32,1,360,51.0,49.0,55.86,355000,1,1,55-64,TX,0,0,4.019607843137255,6.96078431372549,0.679,"loan_purpose, state_code, loan_to_income"
+786095,345000,2,1,1,360,48.0,65.0,96.5,355000,1,1,45-54,FL,0,1,7.1875,7.395833333333333,0.999,"debt_to_income_ratio, loan_to_income, loan_type"

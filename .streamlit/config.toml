@@ -1,0 +1,25 @@
+# palette chosen by the client: deep teal #003135, teal #024950, cyan #0FA4AF, ice #AFDDE5,
+# rust #964734 used only for denials. Light page, teal header band. Type Geist + Geist Mono.
+[theme]
+base = "light"
+primaryColor = "#024950"
+backgroundColor = "#f2f8f9"
+secondaryBackgroundColor = "#e3f1f4"
+textColor = "#003135"
+font = "Geist:https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap"
+codeFont = "'Geist Mono':https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&display=swap"
+baseRadius = "0.6rem"
+borderColor = "#bfdde3"
+showWidgetBorder = true
+
+[theme.sidebar]
+backgroundColor = "#e3f1f4"
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false
+
+[server]
+maxUploadSize = 1000

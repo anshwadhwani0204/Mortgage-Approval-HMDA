@@ -1,0 +1,60 @@
+DATA CLEANING - WHAT WAS DONE (HMDA 2025 loan data)
+====================================================
+
+Goal: turn the raw 5 GB government file into a clean table
+for a loan approval model (approved = 1, denied = 0).
+
+1. READ ONLY USEFUL COLUMNS
+   The file has 99 columns. We read only 21 of them to save memory.
+   Columns that are only known AFTER the decision (interest rate,
+   denial reasons, fees) were left out, because they give away the answer.
+   Rows: 13,543,606
+
+2. KEEP ONLY REAL DECISIONS
+   Kept approved (codes 1 and 2) and denied (code 3).
+   Removed withdrawn, incomplete and bought-from-another-bank loans.
+   "Exempt" and "NA" were turned into missing values.
+   Rows: 9,360,942
+
+3. KEEP ONLY NORMAL HOME LOANS
+   Removed reverse mortgages, business loans and HELOCs (credit lines).
+   They follow different rules. Then dropped those 3 columns.
+   Rows: 6,494,487
+
+4. DROP ROWS WITH A FEW MISSING VALUES
+   Rule: under 5% missing -> drop the rows.
+   Dropped rows missing state, loan term or property value.
+   Rows: 6,171,083
+
+5. FIX DEBT-TO-INCOME (DTI)
+   DTI is stored as ranges like "<20%" and "50%-60%".
+   Each range was replaced by its middle number (e.g. "50%-60%" -> 55).
+
+6. FILL MISSING VALUES
+   Income and loan-to-value are skewed (a few huge values),
+   so missing ones were filled with the MEDIAN.
+   DTI is evenly spread, so it was filled with the MEAN.
+   Extra columns (income_missing etc.) mark which values were filled.
+
+7. CREATE THE TARGET
+   approved = 1 if approved, 0 if denied.  (81.7% approved, 18.3% denied)
+   has_coapplicant = 1 if someone applied together with the applicant.
+   Dropped action_taken and co_applicant_age after that.
+
+8. CONVERT TEXT TO NUMBERS
+   property_value, loan_term and loan_amount were changed from text to numbers.
+
+9. REMOVE SPECIAL CODES
+   1111 (exempt) and 8888 (age not given) -> missing, then dropped.
+   Rows: 6,163,136
+
+10. CAP EXTREME VALUES (OUTLIERS)
+   Some values were impossible (a $999 billion loan, $8 billion income).
+   Values were capped at the 1st and 99th percentile. No rows removed.
+
+11. SAVE
+   Final file: hmda_clean.csv
+   6,163,136 rows, 21 columns, 0 missing values.
+
+NOTE: derived_race, derived_sex and derived_ethnicity are kept ONLY
+for the fairness check later. They must NOT be used to train the model.

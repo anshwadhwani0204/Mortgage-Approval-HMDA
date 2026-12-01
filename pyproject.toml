@@ -1,0 +1,26 @@
+[project]
+name = "loan-approval"
+version = "0.1.0"
+description = "Mortgage approval model on 6.1M HMDA 2025 applications, with SHAP reason codes, a fairness audit and a Streamlit app"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "lightgbm>=4.7.0",
+    "matplotlib>=3.11.2",
+    "pandas>=3.1.1",
+    "pyarrow>=26.0.1",
+    "scikit-learn>=1.9.1",
+    "shap>=0.54.1",
+    "streamlit>=1.67.0",
+]
+
+[dependency-groups]
+dev = [
+    "jupyter>=1.1.1",
+    "pytest>=8.0",
+    "seaborn>=0.13.2",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

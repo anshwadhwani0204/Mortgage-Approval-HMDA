@@ -1,0 +1,17 @@
+# data: too large for GitHub, see data/README.md to download
+data/raw/
+data/processed/
+
+# Python / environments
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+
+# editors, OS, local tool state
+.DS_Store
+.vscode/
+.idea/
+.claude/
+.taste-skill/
