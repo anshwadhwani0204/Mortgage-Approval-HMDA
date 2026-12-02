@@ -1,3 +1,4 @@
 model,ROC-AUC,PR-AUC (denied),precision (denied),recall (denied),F1 (denied),accuracy,denial threshold
 Logistic regression,0.8023,0.516,0.4315,0.6288,0.5118,0.7808,0.5805
+Random forest,0.8581,0.6847,0.6387,0.594,0.6156,0.8644,0.6514
 LightGBM,0.8718,0.7268,0.6842,0.6077,0.6437,0.8771,0.6631

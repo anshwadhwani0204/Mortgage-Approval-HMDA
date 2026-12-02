@@ -12,6 +12,7 @@ Streamlit app to score one applicant or a whole CSV.
 | Model | ROC-AUC | PR-AUC (denied) | Precision (denied) | Recall (denied) | F1 (denied) |
 |---|---|---|---|---|---|
 | Logistic regression (baseline) | 0.802 | 0.516 | 0.43 | 0.63 | 0.51 |
+| Random forest (challenger) | 0.858 | 0.685 | 0.64 | 0.59 | 0.62 |
 | **LightGBM** | **0.872** | **0.727** | **0.68** | **0.61** | **0.64** |
 
 - A random guess scores 0.18 PR-AUC (the denial rate), so LightGBM finds denials about **4x better than chance**.
@@ -46,6 +47,7 @@ Streamlit app to score one applicant or a whole CSV.
 │   ├── clean.py               step 1: raw HMDA file -> data/processed/hmda_clean.csv
 │   ├── features.py            ratio features, train/val/test split, encoding
 │   ├── train.py               step 2: logistic regression baseline + LightGBM, cutoff
+│   ├── train_rf.py            step 2b: random forest challenger
 │   ├── evaluate.py            step 3: test metrics, SHAP, reason codes, fairness audit
 │   └── predict.py             scoring used by the app
 ├── notebooks/02_eda.ipynb     exploratory analysis: every chart with its findings
@@ -74,6 +76,7 @@ To rebuild everything from the raw data (download it first, see [data/README.md]
 ```bash
 uv run python -m src.clean            # 13.5M -> 6.16M rows       (a few minutes)
 uv run python -m src.train            # baseline + LightGBM       (~10 minutes)
+uv run python -m src.train_rf         # random forest challenger  (~80 minutes)
 uv run python -m src.evaluate         # test results, SHAP, fairness tables and figures
 ```
 
@@ -87,7 +90,8 @@ Every step takes `--sample N` (`clean` takes `--nrows N`) for a quick run on par
 2. **EDA:** every feature compared with the approval rate, plus correlation and confounding checks
    ([findings](reports/eda_findings.md)). PCA was rejected: few features, and it would destroy the explanations.
 3. **Features:** 15 HMDA inputs plus loan-to-income and property-to-income ratios; one-hot categories.
-4. **Models:** class-weighted logistic regression baseline and LightGBM with early stopping (4,350 trees),
+4. **Models:** class-weighted logistic regression baseline (500k training rows), a random forest challenger
+   (150 trees, all 4.3M training rows) and LightGBM with early stopping (4,350 trees, all 4.3M training rows),
    on a stratified 70/15/15 split.
 5. **Evaluation:** ROC-AUC, PR-AUC and precision/recall for denials; SHAP; fairness by group.
 

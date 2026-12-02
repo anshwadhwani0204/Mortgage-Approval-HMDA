@@ -219,7 +219,7 @@ st.markdown(f"""
   <div class="figs">{"".join(f'<div class="{c}"><b>{n}</b><span>{t}</span></div>' for n, t, c in stats)}</div>
 </div>""", unsafe_allow_html=True)
 
-tab_one, tab_csv, tab_about = st.tabs(["One applicant", "CSV upload", "How the model decides"])
+tab_one, tab_csv, tab_about, tab_cmp = st.tabs(["One applicant", "CSV upload", "How the model decides", "Model comparison"])
 
 # ---------- one applicant ----------
 with tab_one:
@@ -428,4 +428,34 @@ often than White (6.1%), male (7.0%) or 35-44 (4.9%) applicants.
 
 **Limits.** Public HMDA data has no credit score, and the model copies what lenders decided, not
 whether borrowers repaid. Use it to study decisions, not to make them.
+""")
+
+# ---------- model comparison ----------
+with tab_cmp:
+    st.write("")
+    st.header("Three models, same test set", anchor=False)
+    st.caption("924,279 applications none of the models saw in training. The app uses LightGBM; "
+               "the other two are there for comparison.")
+    res = pd.read_csv(ROOT / "reports/tables/test_metrics.csv", index_col=0)
+    cmp = res[["ROC-AUC", "PR-AUC (denied)", "F1 (denied)"]].rename(index={"LightGBM": "LightGBM (used)"})
+    cmp.loc["Random guess"] = [0.5, 0.182, 0.182 * 2 / 1.182]   # 18.2% denial rate
+    a, b = st.columns([3, 2], gap="large")
+    with a:
+        st.dataframe(cmp, width="stretch", column_config={
+            c: st.column_config.NumberColumn(format="%.3f") for c in cmp.columns})
+        st.bar_chart(cmp.drop("Random guess").T, stack=False, height=300,
+                     color=["#AFDDE5", "#0FA4AF", "#024950"])
+    with b:
+        st.markdown("""
+**What each number means.**
+ROC-AUC: how often a denied applicant is ranked riskier than an approved one.
+PR-AUC: how well the model finds denials, the rare 18% of applications.
+F1: the balance between catching denials and not denying good applicants.
+
+**Why ~0.7 is still a good result.**
+A random guess scores 0.18 PR-AUC; LightGBM scores 0.73, four times better. The numbers are
+capped by the data, not the model: public HMDA has no credit score, credit history, assets or
+employment, which are the main reasons lenders deny loans. Many denials also come from
+paperwork or appraisal problems the data never shows. Given only what is public, the model
+separates approvals from denials well, and the gap over the baseline is what counts.
 """)

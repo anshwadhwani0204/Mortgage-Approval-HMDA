@@ -74,8 +74,17 @@ def main() -> None:
     X_te_lr[lr_b["scale_cols"]] = lr_b["scaler"].transform(X_te_lr[lr_b["scale_cols"]])
     p_lr = lr_b["model"].predict_proba(X_te_lr[lr_b["model"].feature_names_in_])[:, 1]
     p_lgb = model.predict_proba(X_te_enc)[:, 1]
-    res = pd.DataFrame([metrics("Logistic regression", y_te, p_lr, lr_b["denial_threshold"]),
-                        metrics("LightGBM", y_te, p_lgb, cutoff)]).set_index("model").round(4)
+    rows = [metrics("Logistic regression", y_te, p_lr, lr_b["denial_threshold"])]
+    curves = [("Logistic regression", p_lr)]
+    rf_path = Path(args.model_dir) / "challenger_rf.joblib"
+    if rf_path.exists():   # challenger from src.train_rf
+        rf_b = joblib.load(rf_path)
+        p_rf = rf_b["model"].predict_proba(X_te_enc)[:, 1]
+        rows.append(metrics("Random forest", y_te, p_rf, rf_b["denial_threshold"]))
+        curves.append(("Random forest", p_rf))
+    rows.append(metrics("LightGBM", y_te, p_lgb, cutoff))
+    curves.append(("LightGBM", p_lgb))
+    res = pd.DataFrame(rows).set_index("model").round(4)
     res.to_csv(tables / "test_metrics.csv")
     print(res.to_string(), "\n")
 
@@ -84,7 +93,7 @@ def main() -> None:
     ConfusionMatrixDisplay(confusion_matrix(deny_true, deny_pred), display_labels=["Approved", "Denied"]
                            ).plot(ax=ax[0], values_format=",", colorbar=False)
     ax[0].set_title("LightGBM confusion matrix (test)")
-    for name, p in [("Logistic regression", p_lr), ("LightGBM", p_lgb)]:
+    for name, p in curves:
         fpr, tpr, _ = roc_curve(y_te, p)
         ax[1].plot(fpr, tpr, label=f"{name} (AUC {roc_auc_score(y_te, p):.3f})")
         pr, rc, _ = precision_recall_curve(deny_true, 1 - p)

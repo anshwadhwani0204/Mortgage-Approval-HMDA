@@ -60,7 +60,8 @@ Full cleaning steps: `reports/cleaning_steps.txt`. Full EDA findings: `reports/e
 
 **Models:**
 1. **Logistic regression** = simple baseline (trained on 500k sample)
-2. **LightGBM** = main model (many small decision trees, each one fixing the mistakes of the last). Trained on all 4.3M rows, early stopping picked **4,350 trees**.
+2. **Random forest** = challenger (150 independent trees whose votes are averaged). Trained on all 4.3M rows: about 80 minutes and 2.3 GB of memory on a laptop
+3. **LightGBM** = main model (many small decision trees, each one fixing the mistakes of the last). Trained on all 4.3M rows, early stopping picked **4,350 trees**.
 
 **Decision cutoff:** instead of 0.5, the cutoff was chosen on the validation set to get the best F1 for "denied". The final rule is:
 > deny if the model's **denial probability is 0.663 or more**, otherwise approve
@@ -78,6 +79,7 @@ decision. This cost a little accuracy (ROC-AUC 0.876 to 0.872), and the scores b
 | Model | ROC-AUC | PR-AUC (denied) | Precision (denied) | Recall (denied) | F1 (denied) | Accuracy |
 |---|---|---|---|---|---|---|
 | Logistic regression | 0.802 | 0.516 | 0.432 | 0.629 | 0.512 | 0.781 |
+| Random forest | 0.858 | 0.685 | 0.639 | 0.594 | 0.616 | 0.864 |
 | **LightGBM** | **0.872** | **0.727** | **0.684** | **0.608** | **0.644** | **0.877** |
 
 **What these numbers mean in simple words:**
@@ -86,6 +88,7 @@ decision. This cost a little accuracy (ROC-AUC 0.876 to 0.872), and the scores b
 - **Precision 0.68:** when the model says "deny", it is right **68%** of the time
 - **Recall 0.61:** the model catches **61%** of all people who were really denied
 - LightGBM beats the baseline on **every** metric. The biggest jump is in precision (0.43 → 0.68)
+- The random forest lands in between (ROC-AUC 0.858): boosting, where each tree fixes the last one's mistakes, beats averaging independent trees here. Both trained on the same 4.3M rows, so the gap comes from the method. Training on all rows instead of 1M raised the forest's ROC-AUC by only 0.006
 
 **Confusion matrix (LightGBM, 924,279 test applications):**
 | | Model says approve | Model says deny |
@@ -226,7 +229,7 @@ See the project README for the full folder layout and how to re-run every step.
 | `src/clean.py` | Data cleaning (13.5M → 6.2M rows); steps in `reports/cleaning_steps.txt` |
 | `notebooks/02_eda.ipynb`, `reports/eda_findings.md` | EDA charts and findings |
 | `src/features.py` | Ratio features, split, encoding |
-| `src/train.py`, `src/evaluate.py` | Both models, cutoff, test results, SHAP, reason codes, fairness |
+| `src/train.py`, `src/train_rf.py`, `src/evaluate.py` | All three models, cutoffs, test results, SHAP, reason codes, fairness |
 | `reports/tables/` | Test metrics, SHAP importance, reason codes, fairness tables |
 | `reports/figures/` | Confusion matrix, ROC and PR curves, SHAP plots |
 | `models/loan_model.joblib` | Saved model + encoder + cutoff (0.663) |
