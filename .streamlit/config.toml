@@ -1,20 +1,20 @@
-# palette chosen by the client: deep teal #003135, teal #024950, cyan #0FA4AF, ice #AFDDE5,
-# rust #964734 used only for denials. White page, deep-teal result card. Type: Inter + JetBrains Mono.
+# Widget theme for the white cards. Page colors and components: assets/style.css, spec in design-system.md.
+# Emerald + white (90%), tangerine only for denial or risk. Type: Inter Tight + JetBrains Mono.
 [theme]
 base = "light"
-primaryColor = "#024950"
+primaryColor = "#0A6B50"
 backgroundColor = "#ffffff"
-secondaryBackgroundColor = "#f3f7f8"
-textColor = "#003135"
-font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap"
-headingFont = "'Inter Tight':https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600&display=swap"
+secondaryBackgroundColor = "#F3F8F5"
+textColor = "#0B2A21"
+font = "'Inter Tight':https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&display=swap"
+headingFont = "'Inter Tight':https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&display=swap"
 codeFont = "'JetBrains Mono':https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&display=swap"
 baseRadius = "10px"
-borderColor = "#dbe6e8"
+borderColor = "#DDEAE3"
 showWidgetBorder = true
 
 [theme.sidebar]
-backgroundColor = "#f3f7f8"
+backgroundColor = "#F3F8F5"
 
 [client]
 toolbarMode = "minimal"
